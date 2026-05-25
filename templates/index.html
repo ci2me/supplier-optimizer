@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Supplier Optimizer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Supplier Optimizer</h1>
+      <p>Minimise cost while staying within budget and meeting quality and delivery constraints.</p>
+    </header>
+
+    <div id="message" role="alert"></div>
+
+    <form id="optimizer-form">
+      <section class="card">
+        <h2>Constraints</h2>
+        <div class="grid-3">
+          <div>
+            <label for="budget">Budget (€)</label>
+            <input type="number" id="budget" name="budget" min="0" step="0.01" value="5000" required>
+          </div>
+          <div>
+            <label for="min_avg_quality">Min. average quality (0–10)</label>
+            <input type="number" id="min_avg_quality" name="min_avg_quality" min="0" max="10" step="0.1" value="7" required>
+          </div>
+          <div>
+            <label for="max_delivery_days">Max delivery (days)</label>
+            <input type="number" id="max_delivery_days" name="max_delivery_days" min="1" step="1" value="14" required>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Suppliers</h2>
+        <table id="suppliers-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Price (€)</th>
+              <th>Delivery (days)</th>
+              <th>Quality (0–10)</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="suppliers-body">
+            <tr class="supplier-row">
+              <td><input type="text" name="name" value="Acme Parts" required></td>
+              <td><input type="number" name="price" min="0" step="0.01" value="1200" required></td>
+              <td><input type="number" name="delivery_days" min="1" step="1" value="10" required></td>
+              <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="8.5" required></td>
+              <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
+            </tr>
+            <tr class="supplier-row">
+              <td><input type="text" name="name" value="Beta Supply" required></td>
+              <td><input type="number" name="price" min="0" step="0.01" value="950" required></td>
+              <td><input type="number" name="delivery_days" min="1" step="1" value="7" required></td>
+              <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="7.2" required></td>
+              <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
+            </tr>
+            <tr class="supplier-row">
+              <td><input type="text" name="name" value="CheapCo" required></td>
+              <td><input type="number" name="price" min="0" step="0.01" value="600" required></td>
+              <td><input type="number" name="delivery_days" min="1" step="1" value="21" required></td>
+              <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="6.0" required></td>
+              <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="actions">
+          <button type="button" id="add-row" class="btn-secondary">+ Add supplier</button>
+          <button type="submit" class="btn-primary">Find optimal subset</button>
+        </div>
+      </section>
+    </form>
+
+    <section id="results" class="card">
+      <h2>Optimal selection</h2>
+      <div class="summary">
+        <span>Total cost: <strong id="res-cost">—</strong></span>
+        <span>Avg. quality: <strong id="res-quality">—</strong></span>
+        <span>Max delivery: <strong id="res-delivery">—</strong> days</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Price</th>
+            <th>Delivery</th>
+            <th>Quality</th>
+          </tr>
+        </thead>
+        <tbody id="results-body"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <template id="row-template">
+    <tr class="supplier-row">
+      <td><input type="text" name="name" placeholder="Supplier name" required></td>
+      <td><input type="number" name="price" min="0" step="0.01" value="0" required></td>
+      <td><input type="number" name="delivery_days" min="1" step="1" value="7" required></td>
+      <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="7" required></td>
+      <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
+    </tr>
+  </template>
+
+  <script>
+    const form = document.getElementById("optimizer-form");
+    const tbody = document.getElementById("suppliers-body");
+    const template = document.getElementById("row-template");
+    const messageEl = document.getElementById("message");
+    const resultsEl = document.getElementById("results");
+
+    document.getElementById("add-row").addEventListener("click", () => {
+      tbody.appendChild(template.content.cloneNode(true));
+      bindRemoveButtons();
+    });
+
+    function bindRemoveButtons() {
+      document.querySelectorAll(".remove-row").forEach((btn) => {
+        btn.onclick = () => {
+          const rows = tbody.querySelectorAll(".supplier-row");
+          if (rows.length > 1) btn.closest("tr").remove();
+        };
+      });
+    }
+    bindRemoveButtons();
+
+    function showMessage(text, type) {
+      messageEl.textContent = text;
+      messageEl.className = "show " + type;
+    }
+
+    function collectSuppliers() {
+      return [...tbody.querySelectorAll(".supplier-row")].map((row) => {
+        const g = (sel) => row.querySelector(`[name="${sel}"]`);
+        return {
+          name: g("name").value,
+          price: parseFloat(g("price").value),
+          delivery_days: parseInt(g("delivery_days").value, 10),
+          quality_score: parseFloat(g("quality_score").value),
+        };
+      });
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      resultsEl.classList.remove("show");
+
+      const payload = {
+        budget: parseFloat(document.getElementById("budget").value),
+        min_avg_quality: parseFloat(document.getElementById("min_avg_quality").value),
+        max_delivery_days: parseInt(document.getElementById("max_delivery_days").value, 10),
+        suppliers: collectSuppliers(),
+      };
+
+      try {
+        const res = await fetch("/api/solve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (!data.success) {
+          showMessage(data.message, "error");
+          return;
+        }
+
+        showMessage(data.message, "success");
+        document.getElementById("res-cost").textContent = "€" + data.total_cost.toFixed(2);
+        document.getElementById("res-quality").textContent = data.avg_quality.toFixed(2);
+        document.getElementById("res-delivery").textContent = data.max_delivery;
+
+        const rb = document.getElementById("results-body");
+        rb.innerHTML = "";
+        data.selected.forEach((s) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${escapeHtml(s.name)}</td>
+            <td>€${s.price.toFixed(2)}</td>
+            <td>${s.delivery_days} days</td>
+            <td>${s.quality_score.toFixed(1)}</td>
+          `;
+          rb.appendChild(tr);
+        });
+        resultsEl.classList.add("show");
+      } catch (err) {
+        showMessage("Request failed: " + err.message, "error");
+      }
+    });
+
+    function escapeHtml(str) {
+      const d = document.createElement("div");
+      d.textContent = str;
+      return d.innerHTML;
+    }
+  </script>
+</body>
+</html>
