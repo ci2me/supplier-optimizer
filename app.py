@@ -1,4 +1,4 @@
-"""Flask app: supplier subset optimiser."""
+"""Flask app: supplier unit allocation optimiser."""
 
 import os
 
@@ -13,16 +13,20 @@ def _result_payload(result: SolveResult) -> dict:
     return {
         "success": result.success,
         "message": result.message,
-        "selected": [
+        "allocations": [
             {
-                "name": s.name,
-                "price": s.price,
-                "delivery_days": s.delivery_days,
-                "quality_score": s.quality_score,
+                "name": a.name,
+                "unit_price": a.unit_price,
+                "units_ordered": a.units_ordered,
+                "units_available": a.units_available,
+                "delivery_days": a.delivery_days,
+                "quality_score": a.quality_score,
+                "line_cost": round(a.unit_price * a.units_ordered, 2),
             }
-            for s in result.selected
+            for a in result.allocations
         ],
         "total_cost": round(result.total_cost, 2),
+        "total_units": result.total_units,
         "avg_quality": round(result.avg_quality, 2),
         "max_delivery": result.max_delivery,
     }
@@ -37,6 +41,7 @@ def index():
 def api_solve():
     data = request.get_json(silent=True) or {}
     try:
+        units_required = int(data.get("units_required", 0))
         budget = float(data.get("budget", 0))
         min_avg_quality = float(data.get("min_avg_quality", 0))
         max_delivery_days = int(data.get("max_delivery_days", 0))
@@ -44,7 +49,9 @@ def api_solve():
     except (TypeError, ValueError) as exc:
         return jsonify({"success": False, "message": f"Invalid input: {exc}"}), 400
 
-    result = solve(suppliers, budget, min_avg_quality, max_delivery_days)
+    result = solve(
+        suppliers, units_required, budget, min_avg_quality, max_delivery_days
+    )
     status = 200 if result.success else 422
     return jsonify(_result_payload(result)), status
 

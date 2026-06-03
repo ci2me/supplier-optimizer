@@ -10,15 +10,19 @@
   <div class="container">
     <header>
       <h1>Supplier Optimizer</h1>
-      <p>Minimise cost while staying within budget and meeting quality and delivery constraints.</p>
+      <p>Buy the required number of units at minimum cost while staying within budget, quality, and delivery limits.</p>
     </header>
 
     <div id="message" role="alert"></div>
 
     <form id="optimizer-form">
       <section class="card">
-        <h2>Constraints</h2>
-        <div class="grid-3">
+        <h2>Order requirements</h2>
+        <div class="grid-4">
+          <div>
+            <label for="units_required">Units required</label>
+            <input type="number" id="units_required" name="units_required" min="1" step="1" value="10" required>
+          </div>
           <div>
             <label for="budget">Budget (€)</label>
             <input type="number" id="budget" name="budget" min="0" step="0.01" value="5000" required>
@@ -36,50 +40,58 @@
 
       <section class="card">
         <h2>Suppliers</h2>
-        <table id="suppliers-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Price (€)</th>
-              <th>Delivery (days)</th>
-              <th>Quality (0–10)</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="suppliers-body">
-            <tr class="supplier-row">
-              <td><input type="text" name="name" value="Acme Parts" required></td>
-              <td><input type="number" name="price" min="0" step="0.01" value="1200" required></td>
-              <td><input type="number" name="delivery_days" min="1" step="1" value="10" required></td>
-              <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="8.5" required></td>
-              <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
-            </tr>
-            <tr class="supplier-row">
-              <td><input type="text" name="name" value="Beta Supply" required></td>
-              <td><input type="number" name="price" min="0" step="0.01" value="950" required></td>
-              <td><input type="number" name="delivery_days" min="1" step="1" value="7" required></td>
-              <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="7.2" required></td>
-              <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
-            </tr>
-            <tr class="supplier-row">
-              <td><input type="text" name="name" value="CheapCo" required></td>
-              <td><input type="number" name="price" min="0" step="0.01" value="600" required></td>
-              <td><input type="number" name="delivery_days" min="1" step="1" value="21" required></td>
-              <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="6.0" required></td>
-              <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
-            </tr>
-          </tbody>
-        </table>
+        <p class="hint">Price is per unit. Units available is the maximum you can buy from that supplier.</p>
+        <div class="table-wrap">
+          <table id="suppliers-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>€ / unit</th>
+                <th>Units available</th>
+                <th>Delivery (days)</th>
+                <th>Quality (0–10)</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="suppliers-body">
+              <tr class="supplier-row">
+                <td><input type="text" name="name" value="Supplier A" required></td>
+                <td><input type="number" name="unit_price" min="0" step="0.01" value="200" required></td>
+                <td><input type="number" name="units_available" min="0" step="1" value="5" required></td>
+                <td><input type="number" name="delivery_days" min="1" step="1" value="10" required></td>
+                <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="8.5" required></td>
+                <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
+              </tr>
+              <tr class="supplier-row">
+                <td><input type="text" name="name" value="Supplier B" required></td>
+                <td><input type="number" name="unit_price" min="0" step="0.01" value="300" required></td>
+                <td><input type="number" name="units_available" min="0" step="1" value="1000" required></td>
+                <td><input type="number" name="delivery_days" min="1" step="1" value="7" required></td>
+                <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="7.2" required></td>
+                <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
+              </tr>
+              <tr class="supplier-row">
+                <td><input type="text" name="name" value="Supplier C" required></td>
+                <td><input type="number" name="unit_price" min="0" step="0.01" value="400" required></td>
+                <td><input type="number" name="units_available" min="0" step="1" value="1000" required></td>
+                <td><input type="number" name="delivery_days" min="1" step="1" value="21" required></td>
+                <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="6.0" required></td>
+                <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <div class="actions">
           <button type="button" id="add-row" class="btn-secondary">+ Add supplier</button>
-          <button type="submit" class="btn-primary">Find optimal subset</button>
+          <button type="submit" class="btn-primary">Find optimal plan</button>
         </div>
       </section>
     </form>
 
     <section id="results" class="card">
-      <h2>Optimal selection</h2>
+      <h2>Optimal allocation</h2>
       <div class="summary">
+        <span>Total units: <strong id="res-units">—</strong></span>
         <span>Total cost: <strong id="res-cost">—</strong></span>
         <span>Avg. quality: <strong id="res-quality">—</strong></span>
         <span>Max delivery: <strong id="res-delivery">—</strong> days</span>
@@ -87,8 +99,10 @@
       <table>
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Price</th>
+            <th>Supplier</th>
+            <th>Units ordered</th>
+            <th>€ / unit</th>
+            <th>Line cost</th>
             <th>Delivery</th>
             <th>Quality</th>
           </tr>
@@ -101,7 +115,8 @@
   <template id="row-template">
     <tr class="supplier-row">
       <td><input type="text" name="name" placeholder="Supplier name" required></td>
-      <td><input type="number" name="price" min="0" step="0.01" value="0" required></td>
+      <td><input type="number" name="unit_price" min="0" step="0.01" value="0" required></td>
+      <td><input type="number" name="units_available" min="0" step="1" value="100" required></td>
       <td><input type="number" name="delivery_days" min="1" step="1" value="7" required></td>
       <td><input type="number" name="quality_score" min="0" max="10" step="0.1" value="7" required></td>
       <td><button type="button" class="btn-icon remove-row" title="Remove">×</button></td>
@@ -135,12 +150,18 @@
       messageEl.className = "show " + type;
     }
 
+    function clearMessage() {
+      messageEl.textContent = "";
+      messageEl.className = "";
+    }
+
     function collectSuppliers() {
       return [...tbody.querySelectorAll(".supplier-row")].map((row) => {
         const g = (sel) => row.querySelector(`[name="${sel}"]`);
         return {
           name: g("name").value,
-          price: parseFloat(g("price").value),
+          unit_price: parseFloat(g("unit_price").value),
+          units_available: parseInt(g("units_available").value, 10),
           delivery_days: parseInt(g("delivery_days").value, 10),
           quality_score: parseFloat(g("quality_score").value),
         };
@@ -150,8 +171,10 @@
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       resultsEl.classList.remove("show");
+      clearMessage();
 
       const payload = {
+        units_required: parseInt(document.getElementById("units_required").value, 10),
         budget: parseFloat(document.getElementById("budget").value),
         min_avg_quality: parseFloat(document.getElementById("min_avg_quality").value),
         max_delivery_days: parseInt(document.getElementById("max_delivery_days").value, 10),
@@ -164,27 +187,37 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        const data = await res.json();
+
+        let data;
+        try {
+          data = await res.json();
+        } catch {
+          showMessage("Unexpected server response. Please try again.", "error");
+          return;
+        }
 
         if (!data.success) {
-          showMessage(data.message, "error");
+          showMessage(data.message || "No feasible solution — your constraints are too tight.", "error");
           return;
         }
 
         showMessage(data.message, "success");
+        document.getElementById("res-units").textContent = data.total_units;
         document.getElementById("res-cost").textContent = "€" + data.total_cost.toFixed(2);
         document.getElementById("res-quality").textContent = data.avg_quality.toFixed(2);
         document.getElementById("res-delivery").textContent = data.max_delivery;
 
         const rb = document.getElementById("results-body");
         rb.innerHTML = "";
-        data.selected.forEach((s) => {
+        (data.allocations || []).forEach((a) => {
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td>${escapeHtml(s.name)}</td>
-            <td>€${s.price.toFixed(2)}</td>
-            <td>${s.delivery_days} days</td>
-            <td>${s.quality_score.toFixed(1)}</td>
+            <td>${escapeHtml(a.name)}</td>
+            <td>${a.units_ordered}</td>
+            <td>€${a.unit_price.toFixed(2)}</td>
+            <td>€${a.line_cost.toFixed(2)}</td>
+            <td>${a.delivery_days} days</td>
+            <td>${a.quality_score.toFixed(1)}</td>
           `;
           rb.appendChild(tr);
         });

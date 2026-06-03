@@ -1,25 +1,29 @@
 # Supplier Optimizer
 
-Web app that picks the **cheapest subset of suppliers** that fits your **budget** and meets **quality** and **delivery** constraints. Built with Flask, Pyomo, and GLPK.
+Web app that finds the **cheapest way to buy a required number of units** across suppliers, within **budget**, **quality**, and **delivery** limits. Built with Flask, Pyomo, and GLPK.
 
 ## Problem
 
-Given suppliers with:
+You need **N units**. Each supplier offers:
 
 | Field | Description |
 |-------|-------------|
 | Name | Supplier label |
-| Price | Cost if selected |
+| Unit price | Cost per unit (€) |
+| Units available | Maximum you can buy from them |
 | Delivery days | Lead time |
 | Quality score | 0–10 rating |
 
-And constraints:
+Constraints:
 
-- **Budget** — total price of selected suppliers ≤ budget
-- **Min. average quality** — mean quality of selected suppliers ≥ threshold
-- **Max delivery** — every selected supplier delivers within N days
+- **Units required** — total units purchased ≥ N
+- **Budget** — total spend ≤ budget
+- **Min. average quality** — weighted mean quality of units purchased ≥ threshold
+- **Max delivery** — only suppliers who deliver within N days can be used
 
-The solver **minimises total cost** (binary selection: each supplier is in or out).
+The solver **minimises total cost** by choosing how many units to buy from each supplier (integer allocation).
+
+When no plan exists (e.g. budget €500 but 10 units cost at least €2,500), the API returns a **plain-language explanation** of which constraint is blocking a solution.
 
 ## Stack
 
@@ -109,13 +113,15 @@ gunicorn app:app --bind 0.0.0.0:$PORT
 
 ```json
 {
+  "units_required": 10,
   "budget": 5000,
   "min_avg_quality": 7,
   "max_delivery_days": 14,
   "suppliers": [
     {
-      "name": "Acme Parts",
-      "price": 1200,
+      "name": "Supplier A",
+      "unit_price": 200,
+      "units_available": 5,
       "delivery_days": 10,
       "quality_score": 8.5
     }
@@ -123,7 +129,7 @@ gunicorn app:app --bind 0.0.0.0:$PORT
 }
 ```
 
-**200** — feasible optimum; **422** — infeasible or solver issue.
+**200** — feasible optimum; **422** — infeasible (response includes a `message` explaining why, e.g. budget too low).
 
 ## Deploy on Render
 
@@ -155,12 +161,13 @@ CMD gunicorn app:app --bind 0.0.0.0:${PORT:-5000}
 
 ## Model notes
 
-- Decision variables `x[i] ∈ {0,1}` — supplier *i* selected or not.
-- Objective: minimise `Σ price[i] · x[i]`.
-- Budget: `Σ price[i] · x[i] ≤ budget`.
-- Quality: `Σ (quality[i] − min_avg) · x[i] ≥ 0` (equivalent to average quality ≥ min).
-- Delivery: `delivery[i] ≤ max_days + M·(1 − x[i])` for each supplier.
-- At least one supplier must be selected.
+- Decision variables `q[i]` — integer units bought from supplier *i* (0 … units available).
+- Binary `y[i]` — 1 if supplier *i* is used (links delivery and capacity).
+- Objective: minimise `Σ unit_price[i] · q[i]`.
+- Demand: `Σ q[i] ≥ units_required`.
+- Budget: `Σ unit_price[i] · q[i] ≤ budget`.
+- Quality: `Σ (quality[i] − min_avg) · q[i] ≥ 0` (weighted average quality ≥ min).
+- Delivery: if `q[i] > 0`, supplier *i* must deliver within `max_delivery_days`.
 
 ## License
 
