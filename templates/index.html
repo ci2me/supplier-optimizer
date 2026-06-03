@@ -25,7 +25,7 @@
           </div>
           <div>
             <label for="budget">Budget (€)</label>
-            <input type="number" id="budget" name="budget" min="0" step="0.01" value="5000" required>
+            <input type="number" id="budget" name="budget" min="0" step="100" value="5000" required>
           </div>
           <div>
             <label for="min_avg_quality">Min. average quality (0–10)</label>
@@ -96,21 +96,41 @@
         <span>Avg. quality: <strong id="res-quality">—</strong></span>
         <span>Max delivery: <strong id="res-delivery">—</strong> days</span>
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Supplier</th>
-            <th>Units ordered</th>
-            <th>€ / unit</th>
-            <th>Line cost</th>
-            <th>Delivery</th>
-            <th>Quality</th>
-          </tr>
-        </thead>
-        <tbody id="results-body"></tbody>
-      </table>
+      <div class="results-layout">
+        <div class="table-panel">
+          <table>
+            <thead>
+              <tr>
+                <th>Supplier</th>
+                <th>Units ordered</th>
+                <th>€ / unit</th>
+                <th>Line cost</th>
+                <th>Delivery</th>
+                <th>Quality</th>
+              </tr>
+            </thead>
+            <tbody id="results-body"></tbody>
+          </table>
+        </div>
+        <div class="charts-panel">
+          <div class="chart-block">
+            <h3>Units by supplier</h3>
+            <div class="chart-wrap">
+              <canvas id="units-chart" aria-label="Pie chart of units ordered per supplier"></canvas>
+            </div>
+          </div>
+          <div class="chart-block">
+            <h3>Spend by supplier</h3>
+            <div class="chart-wrap">
+              <canvas id="cost-chart" aria-label="Pie chart of cost per supplier"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
   <template id="row-template">
     <tr class="supplier-row">
@@ -129,6 +149,120 @@
     const template = document.getElementById("row-template");
     const messageEl = document.getElementById("message");
     const resultsEl = document.getElementById("results");
+    let unitsChart = null;
+    let costChart = null;
+
+    const CHART_COLORS = [
+      "#38bdf8",
+      "#4ade80",
+      "#fbbf24",
+      "#a78bfa",
+      "#fb7185",
+      "#2dd4bf",
+      "#f472b6",
+      "#94a3b8",
+    ];
+
+    const chartDefaults = {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: { color: "#94a3b8", padding: 14, boxWidth: 12 },
+        },
+        tooltip: {
+          callbacks: {
+            label(ctx) {
+              const pct = ctx.parsed.toFixed(1);
+              const label = ctx.label || "";
+              const raw = ctx.dataset.rawValues[ctx.dataIndex];
+              const suffix = ctx.dataset.suffix || "";
+              return `${label}: ${pct}% (${raw}${suffix})`;
+            },
+          },
+        },
+      },
+    };
+
+    function destroyCharts() {
+      if (unitsChart) {
+        unitsChart.destroy();
+        unitsChart = null;
+      }
+      if (costChart) {
+        costChart.destroy();
+        costChart = null;
+      }
+    }
+
+    function formatRawValue(raw, mode) {
+      if (mode === "cost") return "€" + Number(raw).toFixed(2);
+      return raw + " units";
+    }
+
+    function renderPieChart(canvasId, existingChart, names, values, mode) {
+      if (typeof Chart === "undefined") return existingChart;
+
+      const total = values.reduce((a, b) => a + b, 0);
+      const pctData = total > 0 ? values.map((v) => (v / total) * 100) : values;
+      const legendLabels = names.map((name, i) => {
+        const pct = total > 0 ? ((values[i] / total) * 100).toFixed(0) : "0";
+        return `${name} (${pct}%)`;
+      });
+
+      const ctx = document.getElementById(canvasId).getContext("2d");
+      const config = {
+        type: "pie",
+        data: {
+          labels: legendLabels,
+          datasets: [
+            {
+              data: pctData,
+              rawValues: values,
+              displayMode: mode,
+              backgroundColor: names.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]),
+              borderColor: "#1e293b",
+              borderWidth: 2,
+            },
+          ],
+        },
+        options: {
+          ...chartDefaults,
+          plugins: {
+            ...chartDefaults.plugins,
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const pct = ctx.parsed.toFixed(1);
+                  const raw = ctx.dataset.rawValues[ctx.dataIndex];
+                  const detail = formatRawValue(raw, ctx.dataset.displayMode);
+                  return `${ctx.label}: ${detail} (${pct}% of total)`;
+                },
+              },
+            },
+          },
+        },
+      };
+
+      if (existingChart) {
+        existingChart.data = config.data;
+        existingChart.options = config.options;
+        existingChart.update();
+        return existingChart;
+      }
+      return new Chart(ctx, config);
+    }
+
+    function updateCharts(allocations) {
+      if (!allocations.length) return;
+      const names = allocations.map((a) => a.name);
+      const units = allocations.map((a) => a.units_ordered);
+      const costs = allocations.map((a) => a.line_cost);
+
+      unitsChart = renderPieChart("units-chart", unitsChart, names, units, "units");
+      costChart = renderPieChart("cost-chart", costChart, names, costs, "cost");
+    }
 
     document.getElementById("add-row").addEventListener("click", () => {
       tbody.appendChild(template.content.cloneNode(true));
@@ -171,6 +305,7 @@
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       resultsEl.classList.remove("show");
+      destroyCharts();
       clearMessage();
 
       const payload = {
@@ -221,6 +356,7 @@
           `;
           rb.appendChild(tr);
         });
+        updateCharts(data.allocations || []);
         resultsEl.classList.add("show");
       } catch (err) {
         showMessage("Request failed: " + err.message, "error");
